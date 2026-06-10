@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MET Calculator — Prehabilitation</title>
+<meta name="description" content="Bedside MET calculator: DASI-to-METs risk screen and MET-hours exercise prescription for surgical prehabilitation.">
+<style>
+  :root{
+    --navy:#1B3A6B; --navy-soft:#2E5596; --ink:#1A1A2E; --mute:#6B7280;
+    --rule:#C9D4E6; --soft:#ABB8CF; --bg:#FFFFFF; --wash:#F4F7FC;
+    --ok:#1f7a4d; --warn:#b4232a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--wash);color:var(--ink);
+    font-family:Calibri,"Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif;
+    font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%}
+  .frame{max-width:920px;margin:18px auto;background:var(--bg);
+    border:1.5px solid var(--navy);padding:22px clamp(16px,4vw,34px)}
+  h1,h2,h3{font-family:Georgia,"Times New Roman",serif;color:var(--navy);margin:0}
+  h1{font-size:clamp(24px,5vw,32px);font-weight:700;text-align:center;letter-spacing:.2px}
+  .sub{text-align:center;font-style:italic;color:var(--ink);margin:6px 0 2px;font-size:clamp(14px,2.6vw,16px)}
+  .hr{height:0;border:0;border-top:1px solid var(--rule);margin:16px 0}
+  .seclabel{font-size:13px;font-weight:700;color:var(--navy);text-transform:uppercase;
+    letter-spacing:1px;margin:0 0 8px}
+  .tabs{display:flex;gap:8px;margin:14px 0 4px;flex-wrap:wrap;justify-content:center}
+  .tab{border:1.25px solid var(--navy);background:#fff;color:var(--navy);font-weight:700;
+    font-family:Calibri,system-ui,sans-serif;font-size:15px;padding:9px 16px;cursor:pointer;border-radius:2px}
+  .tab[aria-selected="true"]{background:var(--navy);color:#fff}
+  .panel{display:none;margin-top:14px}
+  .panel.active{display:block;animation:fade .2s ease}
+  @keyframes fade{from{opacity:.4}to{opacity:1}}
+  /* DASI */
+  .dasi-item{display:flex;align-items:flex-start;gap:12px;padding:9px 6px;border-bottom:1px solid var(--rule)}
+  .dasi-item label{flex:1;cursor:pointer}
+  .dasi-item .wt{color:var(--mute);font-size:12.5px;white-space:nowrap}
+  .switch{position:relative;display:inline-block;width:46px;height:26px;flex:0 0 auto;margin-top:2px}
+  .switch input{opacity:0;width:0;height:0}
+  .slider{position:absolute;inset:0;background:#cdd6e6;border-radius:26px;transition:.15s;cursor:pointer}
+  .slider:before{content:"";position:absolute;height:20px;width:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.15s}
+  .switch input:checked + .slider{background:var(--navy)}
+  .switch input:checked + .slider:before{transform:translateX(20px)}
+  /* result cards */
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}
+  .card{border:1px solid var(--rule);padding:14px 10px;text-align:center;background:var(--wash)}
+  .card .num{font-family:Georgia,serif;font-size:34px;font-weight:700;color:var(--navy);line-height:1}
+  .card .cap{font-size:12.5px;color:var(--mute);margin-top:6px}
+  .flag{margin:6px 0 0;padding:12px 14px;border-left:4px solid var(--navy);background:var(--wash);font-size:15px}
+  .flag.high{border-color:var(--warn)} .flag.high b{color:var(--warn)}
+  .flag.low{border-color:var(--ok)} .flag.low b{color:var(--ok)}
+  /* dose table */
+  table{width:100%;border-collapse:collapse;margin-top:4px}
+  th,td{padding:7px 6px;border-bottom:1px solid var(--rule);text-align:left;font-size:14.5px}
+  th{background:var(--navy);color:#fff;font-weight:700;font-size:13px}
+  td input,td select{width:100%;font:inherit;font-size:14px;padding:5px 6px;border:1px solid var(--rule);border-radius:2px;background:#fff}
+  td.meth{font-weight:700;color:var(--navy);text-align:right;white-space:nowrap}
+  .num-in{max-width:78px}
+  .btn{border:1.25px solid var(--navy);background:#fff;color:var(--navy);font-weight:700;
+    padding:8px 14px;cursor:pointer;border-radius:2px;font-size:14px;font-family:inherit}
+  .btn.solid{background:var(--navy);color:#fff}
+  .btn.mini{padding:3px 9px;font-size:13px}
+  .row-actions{display:flex;gap:10px;margin:12px 0}
+  .total{display:flex;justify-content:space-between;align-items:center;gap:14px;
+    border-top:2px solid var(--navy);margin-top:10px;padding-top:10px;flex-wrap:wrap}
+  .total .big{font-family:Georgia,serif;font-size:30px;font-weight:700;color:var(--navy)}
+  .bar{height:14px;background:#e2e8f0;border-radius:8px;overflow:hidden;margin-top:10px}
+  .bar > i{display:block;height:100%;background:var(--navy);width:0;transition:width .25s}
+  .hint{font-size:13px;color:var(--mute);font-style:italic;margin-top:8px}
+  .foot{margin-top:18px;border-top:1px solid var(--rule);padding-top:12px;font-size:12px;color:var(--mute)}
+  .foot a{color:var(--navy-soft)}
+  .disclaimer{font-size:12px;color:var(--mute);font-style:italic;margin-top:8px}
+  @media(max-width:560px){.cards{grid-template-columns:1fr}.dasi-item .wt{display:none}}
+</style>
+</head>
+<body>
+<main class="frame">
+  <h1>Metabolic Equivalents (METs)</h1>
+  <p class="sub">A bedside tool for surgical prehabilitation — screen the risk, prescribe the dose</p>
+  <hr class="hr">
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-tab="screen">1 · Risk screen (DASI → METs)</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="dose">2 · Dose (MET-hours/week)</button>
+  </div>
+
+  <!-- ============ PANEL 1: SCREEN ============ -->
+  <section id="screen" class="panel active" role="tabpanel">
+    <p class="seclabel">Duke Activity Status Index — tick every activity the patient can do</p>
+    <div id="dasiList"></div>
+
+    <div class="cards">
+      <div class="card"><div class="num" id="dasiScore">0.0</div><div class="cap">DASI score (max 58.2)</div></div>
+      <div class="card"><div class="num" id="vo2">9.6</div><div class="cap">Est. VO₂peak (mL/kg/min)</div></div>
+      <div class="card"><div class="num" id="mets">2.7</div><div class="cap">Estimated METs</div></div>
+    </div>
+    <div id="screenFlag" class="flag"></div>
+    <p class="hint">VO₂peak = 0.43 × DASI + 9.6&nbsp;&nbsp;·&nbsp;&nbsp;METs = VO₂peak ÷ 3.5&nbsp;&nbsp;·&nbsp;&nbsp;Prognostic threshold: DASI 34 ≈ 6.9 METs (Wijeysundera, BJA 2020).</p>
+  </section>
+
+  <!-- ============ PANEL 2: DOSE ============ -->
+  <section id="dose" class="panel" role="tabpanel">
+    <p class="seclabel">Build the weekly exercise prescription</p>
+    <table>
+      <thead><tr><th style="width:40%">Activity (MET value)</th><th>MET</th><th>Min/session</th><th>Sessions/wk</th><th>MET-h/wk</th><th></th></tr></thead>
+      <tbody id="doseRows"></tbody>
+    </table>
+    <div class="row-actions"><button class="btn mini" id="addRow">+ Add activity</button></div>
+
+    <div class="total">
+      <div>
+        <div class="big"><span id="doseTotal">0.0</span> MET-h/wk</div>
+        <div class="hint" id="doseVerdict"></div>
+      </div>
+      <div style="flex:1;min-width:200px">
+        <div class="hint">Progress toward protocol ceiling (~27 MET-h/wk)</div>
+        <div class="bar"><i id="doseBar"></i></div>
+      </div>
+    </div>
+    <p class="hint">Target: add ≥10 MET-h/wk above the patient's baseline, building toward ~27 (CHALLENGE dose; Courneya, Curr Oncol 2008 / NEJM 2025). Review and progress weekly.</p>
+  </section>
+
+  <div class="foot">
+    <b>References.</b> Hlatky, Am J Cardiol 1989 (DASI) · Wijeysundera, Lancet 2018 &amp; Br J Anaesth 2020 · Meyerhardt, J Clin Oncol 2006 · Courneya (CHALLENGE), N Engl J Med 2025 · Berkel, Ann Surg 2022 · Barberán-García, Ann Surg 2018 · Ainsworth, Compendium of Physical Activities.
+    <p class="disclaimer">Educational decision-support for clinicians; estimates only, not a substitute for cardiopulmonary exercise testing or clinical judgement. No patient data are stored — all calculation runs in your browser.</p>
+    <p class="disclaimer">Dr. P. Lozano Lominchar, MD, PhD, EBPSM · HGUGM / UCM · <a href="https://github.com/lozanon57/mets-calculator">source on GitHub</a></p>
+  </div>
+</main>
+
+<script>
+// ---------- DASI items with published weights (Hlatky 1989) ----------
+const DASI = [
+  ["Take care of yourself (eat, dress, bathe, use the toilet)",2.75],
+  ["Walk indoors, such as around your house",1.75],
+  ["Walk a block or two on level ground",2.75],
+  ["Climb a flight of stairs or walk up a hill",5.50],
+  ["Run a short distance",8.00],
+  ["Do light work around the house (dusting, washing dishes)",2.70],
+  ["Do moderate work around the house (vacuuming, sweeping, carrying groceries)",3.50],
+  ["Do heavy work around the house (scrubbing floors, moving heavy furniture)",8.00],
+  ["Do yardwork (raking leaves, weeding, pushing a mower)",4.50],
+  ["Have sexual relations",5.25],
+  ["Take part in moderate recreation (golf, bowling, dancing, doubles tennis)",6.00],
+  ["Take part in strenuous sport (swimming, singles tennis, football, skiing)",7.50],
+];
+const listEl = document.getElementById('dasiList');
+DASI.forEach((item,i)=>{
+  const row=document.createElement('div'); row.className='dasi-item';
+  row.innerHTML=`<label class="switch"><input type="checkbox" data-w="${item[1]}" id="d${i}"><span class="slider"></span></label>
+    <label for="d${i}">${item[0]}</label><span class="wt">+${item[1].toFixed(2)}</span>`;
+  listEl.appendChild(row);
+});
+function computeScreen(){
+  let s=0; document.querySelectorAll('#dasiList input:checked').forEach(c=>s+=parseFloat(c.dataset.w));
+  const vo2=0.43*s+9.6, mets=vo2/3.5;
+  document.getElementById('dasiScore').textContent=s.toFixed(1);
+  document.getElementById('vo2').textContent=vo2.toFixed(1);
+  document.getElementById('mets').textContent=mets.toFixed(1);
+  const f=document.getElementById('screenFlag');
+  if(s<34){
+    f.className='flag high';
+    f.innerHTML=`<b>Elevated risk.</b> DASI ${s.toFixed(1)} is below the 34 threshold (~6.9 METs)`+
+      (mets<4?` and below 4 METs (poor capacity)`:``)+`. Consider CPET where available and refer to prehabilitation before major surgery.`;
+  }else{
+    f.className='flag low';
+    f.innerHTML=`<b>Above threshold.</b> DASI ${s.toFixed(1)} (~${mets.toFixed(1)} METs) is above the 34 prognostic line. Lower perioperative risk on this marker — still optimise modifiable factors.`;
+  }
+}
+document.getElementById('dasiList').addEventListener('change',computeScreen);
+
+// ---------- Dose / MET-hours ----------
+const ACTS=[["Walking, slow (2.0)",2.0],["Brisk walking (3.5)",3.5],["Walking 5.6 km/h (4.3)",4.3],
+  ["Stationary cycling, light (5.0)",5.0],["Stationary cycling, moderate (6.0)",6.0],["Cycling outdoor (8.0)",8.0],
+  ["Jogging (7.0)",7.0],["Running (9.8)",9.8],["Swimming (6.0)",6.0],["Rowing machine (6.0)",6.0],
+  ["Elliptical trainer (5.0)",5.0],["Stair climbing (5.0)",5.0],["Resistance circuit (4.0)",4.0],
+  ["Dancing (4.5)",4.5],["Gardening (4.0)",4.0],["Household, moderate (3.5)",3.5],["Custom…",0]];
+const DEFAULT=[[3.5,30,5],[6.0,25,3],[4.0,30,2]];
+const tbody=document.getElementById('doseRows');
+function actOptions(met){
+  return ACTS.map(a=>`<option value="${a[1]}"${a[1]===met?' selected':''}>${a[0]}</option>`).join('');
+}
+function addRow(met=3.5,min=30,sess=3){
+  const tr=document.createElement('tr');
+  tr.innerHTML=`<td><select class="act">${actOptions(met)}</select></td>
+    <td><input class="met num-in" type="number" min="0" step="0.1" value="${met}"></td>
+    <td><input class="min num-in" type="number" min="0" step="5" value="${min}"></td>
+    <td><input class="sess num-in" type="number" min="0" step="1" value="${sess}"></td>
+    <td class="meth">0.0</td>
+    <td><button class="btn mini del">✕</button></td>`;
+  tbody.appendChild(tr);
+}
+DEFAULT.forEach(d=>addRow(d[0],d[1],d[2]));
+function computeDose(){
+  let total=0;
+  tbody.querySelectorAll('tr').forEach(tr=>{
+    const met=parseFloat(tr.querySelector('.met').value)||0;
+    const min=parseFloat(tr.querySelector('.min').value)||0;
+    const sess=parseFloat(tr.querySelector('.sess').value)||0;
+    const mh=met*(min/60)*sess; total+=mh;
+    tr.querySelector('.meth').textContent=mh.toFixed(1);
+  });
+  document.getElementById('doseTotal').textContent=total.toFixed(1);
+  const bar=document.getElementById('doseBar'); bar.style.width=Math.min(100,total/27*100)+'%';
+  const v=document.getElementById('doseVerdict');
+  if(total>=10){v.innerHTML='✓ Clears the +10 MET-h/wk target'+(total>=27?' — at/above the ~27 ceiling.':'.');}
+  else{v.innerHTML='Below the +10 MET-h/wk target — add more.';}
+}
+tbody.addEventListener('input',e=>{
+  if(e.target.classList.contains('act')){
+    const v=parseFloat(e.target.value);
+    if(v>0) e.target.closest('tr').querySelector('.met').value=v;
+  }
+  computeDose();
+});
+tbody.addEventListener('click',e=>{
+  if(e.target.classList.contains('del')){ e.target.closest('tr').remove(); computeDose(); }
+});
+document.getElementById('addRow').addEventListener('click',()=>{addRow();computeDose();});
+
+// ---------- tabs ----------
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected','false'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  t.setAttribute('aria-selected','true');
+  document.getElementById(t.dataset.tab).classList.add('active');
+}));
+
+computeScreen(); computeDose();
+</script>
+</body>
+</html>
